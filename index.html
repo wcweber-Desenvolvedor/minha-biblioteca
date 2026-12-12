@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
-<title>Minha Biblioteca</title>
+<title>Minha Biblioteca — V14 com confirmação de sincronização</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#f4f6f8;color:#222;font-size:14px}
@@ -27,7 +27,7 @@ button{border:0;border-radius:7px;padding:9px 13px;cursor:pointer;font-weight:bo
 .primary{background:#2563eb;color:#fff}.secondary{background:#6b7280;color:#fff}
 .green{background:#15803d;color:#fff}.orange{background:#b45309;color:#fff}
 .red{background:#b91c1c;color:#fff}.edit{background:#dbeafe}.del{background:#fee2e2}
-.tools{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto auto;gap:9px;align-items:center}
+.tools{display:grid;grid-template-columns:2fr 1fr 1.3fr 1fr 1fr auto auto;gap:9px;align-items:center}
 .tablebox{overflow:auto}
 table{width:100%;border-collapse:collapse;min-width:1200px}
 th,td{padding:8px;border-bottom:1px solid #e7e7e7;text-align:left;vertical-align:top}
@@ -39,6 +39,11 @@ td{font-size:12px}
 .notice{display:none;margin-top:10px;padding:10px;border-radius:7px;background:#fff3cd;border:1px solid #e2b94d;color:#684f08}
 .info{font-size:12px;color:#666;margin-top:8px}
 .backupbox{display:none;margin-top:10px;padding:10px;background:#f7f7f7;border-radius:8px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dashboard-toggle{background:#fff;color:#1f2937}
+.view-button{background:#dbeafe;color:#17376e}
+.view-button.is-selected,.dashboard-toggle.is-visible{background:#1d4ed8;color:#fff;box-shadow:0 0 0 2px rgba(29,78,216,.2)}
+.view-button:focus-visible,.dashboard-toggle:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}
 @media(max-width:1150px){
  .cards{grid-template-columns:repeat(3,1fr)}
  .form{grid-template-columns:repeat(2,1fr)}
@@ -150,15 +155,50 @@ td{font-size:12px}
 .mobileHint{display:none;font-size:11px;color:#666;margin:8px 2px}
 @media(max-width:650px){.mobileHint{display:block}}
 
+
+#loginScreen{max-width:520px;margin:6vh auto;padding:24px;background:#fff;border-radius:14px;box-shadow:0 3px 18px rgba(0,0,0,.10)}
+#loginScreen h1{margin:0 0 8px;color:#1f2937}
+#loginScreen p{color:#555;line-height:1.45}
+#loginScreen label{margin-top:12px}
+#loginScreen button{margin-top:14px}
+#authStatus{margin-top:12px;padding:10px;border-radius:8px;background:#eef2ff;color:#1e3a8a;white-space:pre-wrap}
+#authStatus.error{background:#fee2e2;color:#991b1b}
+#cloudBar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 13px;background:#e8f5ee;border:1px solid #bbdfc8;border-radius:10px;font-size:13px}
+#cloudBar button{background:#475569;color:#fff}
+#syncStatus{font-size:12px;color:#24543a}
+@media(max-width:650px){#loginScreen{margin:12px;padding:18px}#cloudBar{align-items:flex-start}}
+
 </style>
 </head>
 <body>
-<div class="wrap">
+
+<section id="loginScreen">
+  <h1>📚 Minha Biblioteca</h1>
+  <p>Acesse sua biblioteca sincronizada. Utilize o mesmo e-mail e senha no desktop e no smartphone.</p>
+  <form id="loginForm">
+    <label for="loginEmail">E-mail</label>
+    <input id="loginEmail" type="email" autocomplete="username" required placeholder="Seu e-mail">
+    <label for="loginPassword">Senha do Minha Biblioteca</label>
+    <input id="loginPassword" type="password" autocomplete="current-password" required placeholder="Sua senha">
+    <button class="primary" id="loginButton" type="submit">Entrar na biblioteca</button>
+  </form>
+  <div id="authStatus" role="status">Conectando ao serviço de autenticação…</div>
+</section>
+
+<div class="wrap" id="appWrap" hidden>
+  <div id="cloudBar"><span><b>☁ Minha Biblioteca sincronizada</b> · <span id="syncStatus">Aguardando conexão…</span></span><button type="button" id="logoutBtn">Sair</button></div>
   <div class="hero">
     <h1>📚 Minha Biblioteca</h1>
     <p>Controle de livros, categorias, leituras, compras e observações.</p>
+    <div class="hero-actions">
+      <button class="dashboard-toggle" type="button" id="dashboardToggle" aria-controls="dashboardArea" aria-expanded="true">Ocultar dashboard</button>
+      <button class="view-button" type="button" data-show-books="concluidas">Mostrar Obras Lidas</button>
+      <button class="view-button" type="button" data-show-books="indicadas">Mostrar Obras Indicadas</button>
+      <button class="view-button" type="button" data-show-books="adquiridas">Mostrar Obras Adquiridas</button>
+    </div>
   </div>
 
+  <section id="dashboardArea">
   <div class="cards">
     <div class="card"><small>Total de livros</small><div class="num" id="total">0</div></div>
     <div class="card"><small>Livros lidos</small><div class="num" id="lidos">0</div></div>
@@ -188,6 +228,7 @@ td{font-size:12px}
       </div>
     </div>
   </section>
+  </section>
 
   <section class="panel">
     <form id="bookForm">
@@ -212,19 +253,20 @@ td{font-size:12px}
   </section>
 
   <section class="tools">
-    <input id="busca" placeholder="Pesquisar por livro ou autor">
+    <input id="busca" placeholder="Pesquisar por obra, autor ou categoria">
     <select id="filtro"><option value="">Todas as situações</option><option>Não iniciado</option><option>Em leitura</option><option>Concluído</option></select>
+    <select id="filtroColecao" aria-label="Filtrar tipo de obra"><option value="">Todos os tipos de obra</option><option value="concluidas">Obras lidas/concluídas</option><option value="indicadas">Indicadas, ainda não adquiridas</option><option value="naoLidas">Adquiridas, ainda não lidas</option><option value="adquiridas">Todas as obras compradas</option></select>
     <select id="filtroCat"><option value="">Todas as categorias</option></select>
     <select id="filtroSub"><option value="">Todas as subcategorias</option></select>
     <button class="green" type="button" id="backupBtn">⬇ Backup</button>
     <button class="orange" type="button" id="restoreBtn">⬆ Restaurar</button>
     <input id="fileInput" type="file" accept=".json,application/json" style="display:none">
   </section>
-  <div class="info">Para levar seus dados do computador ao smartphone: no computador, toque em <b>Backup</b> e salve o arquivo JSON; envie esse arquivo ao smartphone. Abra esta aplicação no smartphone, toque em <b>Restaurar</b> e selecione o mesmo arquivo. A restauração substitui os dados locais do aparelho, portanto faça backup antes se já houver alterações nele. Os aparelhos não sincronizam automaticamente entre si.</div>
+  <div class="info">Seus dados são sincronizados com segurança pela nuvem. Entre com a mesma conta no desktop e no smartphone para acessar a mesma biblioteca. Use Backup para manter uma cópia independente dos seus registros.</div>
 
   <div class="mobileHint">📱 No smartphone, deslize a tabela horizontalmente para visualizar todas as colunas.</div>
 
-  <section class="tablebox">
+  <section class="tablebox" id="bookList">
     <table>
       <thead>
         <tr>
@@ -238,13 +280,27 @@ td{font-size:12px}
   </section>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
 "use strict";
 
 var STORAGE_KEY="minhaBibliotecaLivros_v5";
+var DASHBOARD_KEY="minhaBibliotecaDashboardVisivel_v1";
+var SUPABASE_URL="https://rfpgranolegxlwdqlvdt.supabase.co";
+var SUPABASE_PUBLISHABLE_KEY="sb_publishable_DROAWTiKNZ0mRLM35vDfxQ_tK93ms4l";
+var supabaseClient=null;
+var usuarioAtual=null;
+var cloudReady=false;
+var syncTimer=null;
+var syncBusy=false;
+var syncAgain=false;
+var realtimeChannel=null;
+var localStorageExistia=false;
+var dadosLocaisCarregados=false;
 var livros=[];
-var dadosIniciais=[{"livro":"A Álgebra da Felicidade","autor":"Scott Galloway","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Felicidade e Propósito"},{"livro":"A Arte da Guerra","autor":"Steven Pressfield","categoria":"Estratégia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estratégia e Liderança"},{"livro":"A Arte de Fazer Acontecer","autor":"David Allen","categoria":"Produtividade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Gestão de Tarefas"},{"livro":"A Arte de Gastar Dinheiro","autor":"Morgan Housel","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças Pessoais"},{"livro":"A Arte de Pensar","autor":"Ernest Dimnet","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Pensamento e Raciocínio"},{"livro":"A Arte de Ter Razão","autor":"Arthur Schopenhauer","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Lógica e Argumentação"},{"livro":"A Ciência pode Explicar Tudo?","autor":"Johm Lennox","categoria":"Ciência","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Filosofia da Ciência"},{"livro":"A Escada da Riqueza","autor":"Nick Maggiulli","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças Pessoais"},{"livro":"A Estranha Ordem das Coisas","autor":"Antônio Damasio","categoria":"Neurociência","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Emoções e Consciência"},{"livro":"A Lógica do Cisne Negro","autor":"Nassim Nicholas Taleb","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Risco e Incerteza"},{"livro":"A Psicologia Financeira","autor":"Morgan Housel","categoria":"Finanças","compra":"2025-03-23","valor":"32.05","inicio":"2025-03-23","fim":"2025-04-17","subcategoria":"Comportamento Financeiro"},{"livro":"A Regra dos Cinco Segundos","autor":"Mel Robbins","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Hábitos e Ação"},{"livro":"A Startup de $100,00","autor":"ChrisGuillebeau","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Negócios e Startups"},{"livro":"A Torre e a Praça","autor":"Niall Ferguson","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Poder e Sociedade"},{"livro":"A Vaca Roxa","autor":"Seth Godin","categoria":"Marketing","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estratégias de Marketing"},{"livro":"A Vida dos Doze Césares","autor":"Suetônio","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Roma Antiga"},{"livro":"A Vida Intelectual: Seu Espírito Suas Condições","autor":"Antonin Sertillanges","categoria":"Desenvolvimento Intelectual","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estudo e Vida Intelectual"},{"livro":"A Vontade de Ter e o Tédio","autor":"Arthur Schopenhauer","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Schopenhauer"},{"livro":"Adolescentes: Quem Ama Educa","autor":"Içamitiba","categoria":"Educação","subcategoria":"Educação de Adolescentes","compra":"2007-11-11","valor":"25.00","inicio":"","fim":"","observacoes":"Presente"},{"livro":"Aforismo para a Sabedoria de Vida","autor":"Arthur Schopenhauer","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sabedoria de Vida"},{"livro":"Análise Técnica Baseada em Evidências","autor":"David Aronson","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Análise Técnica"},{"livro":"Antifrágil","autor":"Nassim Nicholas Taleb","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Risco e Incerteza"},{"livro":"Arriscando a Própria Pele","autor":"Nassim Nicholas Taleb","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Risco e Responsabilidade"},{"livro":"As Armas da Persuasão","autor":"Robert B. Cialdini","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Influência e Persuasão"},{"livro":"As Idéias Têm Consequências","autor":"Richard M. Weaver","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Filosofia Política"},{"livro":"As Leis Fundamentais da Estupidez Humana","autor":"Carlo M. Cipolla","categoria":"Sociologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento Social"},{"livro":"As Seis Lições","autor":"Ludwig von Mises","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Escola Austríaca"},{"livro":"Asas da Loucura","autor":"Paul Hoffman","categoria":"Biografia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Biografias"},{"livro":"Brevidade Inteligente - O Poder de dizer muito com poucas palavras","autor":"Jim VandeHei, Mike Allen, Roy Schwartz e Bruno Fiuza","categoria":"Comunicação","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comunicação Escrita"},{"livro":"Building a Second Brain","autor":"Thiago Forte","categoria":"Produtividade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Organização do Conhecimento"},{"livro":"Café com Satoshi","autor":"Paradigma","categoria":"Bitcoin","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Bitcoin e Criptoeconomia"},{"livro":"Casais Inteligentes Enriquecem Juntos","autor":"Gustavo Cerbasi","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças para Casais"},{"livro":"Clássicos da Literatura Universal","autor":"Dostoiévski","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Clássicos"},{"livro":"Coisa de Rico","autor":"Michel Alcoforado","categoria":"Sociologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento e Classe Social"},{"livro":"Como Convencer Alguém em 90 Segundos","autor":"Nicholas Boothman","categoria":"Comunicação","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comunicação Interpessoal"},{"livro":"Como Fazer Amigos e Influenciar Pessoas","autor":"Dale Carnegie","categoria":"Comunicação","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Relacionamentos e Influência"},{"livro":"Deixe de Ser Pobre","autor":"Eduardo Feldberg","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Mentalidade Financeira"},{"livro":"Desafio aos Deuses","autor":"Peter Bernstein","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"História do Risco"},{"livro":"Desestatização do Dinheiro","autor":"Friedrich Hayek","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Moeda e Política Monetária"},{"livro":"Economia da Abundância","autor":"Jeremy Rifkin","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Economia e Sociedade"},{"livro":"Em Busca de Sentido","autor":"Viktor E. Frankl","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sentido e Existência"},{"livro":"Em Nome do Povo","autor":"Bruno Perini","categoria":"Política","compra":"2025-04-11","valor":"43.10","inicio":"2025-09-25","fim":"2025-10-01","subcategoria":"Política e Poder"},{"livro":"Epistemologia da Complexidade","autor":"Maria Cândida Moraes","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Epistemologia e Complexidade"},{"livro":"Essencialismo","autor":"Greg McKeown","categoria":"Produtividade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Foco e Prioridades"},{"livro":"Eu Vou te Ensinar a Ser Rico","autor":"Ramit Sethi","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças Pessoais"},{"livro":"Faça Fortuna com Ações - Antes que Seja Tarde","autor":"Décio Bazin","categoria":"Investimentos","compra":"2025-10-03","valor":"60.75","inicio":"2025-02-09","fim":"2026-06-08","subcategoria":"Ações e Dividendos"},{"livro":"Falando com Estranhos","autor":"Malcolm Gladwell","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento Social"},{"livro":"Força de Vontade Não Funciona","autor":"Benjamin Hardy","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento e Hábitos"},{"livro":"Geração de Valor","autor":"Flávio Augusto","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Empreendedorismo"},{"livro":"Hábitos Atômicos","autor":"James Clear","categoria":"Desenvolvimento Pessoal","compra":"2025-10-03","valor":"112.93","inicio":"2025-11-04","fim":"2025-12-07","subcategoria":"Hábitos e Mudança"},{"livro":"Hamlet","autor":"William Shakespeare","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Teatro e Tragédia"},{"livro":"Império Romano","autor":"Isaac Asimov","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Roma Antiga"},{"livro":"Investimentos","autor":"Mauro Halfeld","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Fundamentos de Investimentos"},{"livro":"Investimentos Inteligentes","autor":"Mauro Halfeld","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estratégia de Investimentos"},{"livro":"Investindo em Small Caps","autor":"Anderson Lueders","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Ações e Small Caps"},{"livro":"Ismael","autor":"Daniel Quinn","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Ecologia e Civilização"},{"livro":"Isto é Água","autor":"David Foster Wallace","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Reflexões sobre a Vida"},{"livro":"Júlio César","autor":"William Shakespeare","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Teatro e Tragédia"},{"livro":"Lei dos Retornos Acelerados","autor":"Autor não especificado","categoria":"Tecnologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Futuro e Inovação"},{"livro":"Mais Esperto que o Diabo","autor":"Napoleon Hill","categoria":"Desenvolvimento Pessoal","compra":"2025-10-03","valor":"31.10","inicio":"2025-12-07","fim":"2026-01-17","subcategoria":"Mentalidade e Superação"},{"livro":"Manual Prático de PNL","autor":"Joseph O’Connor","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Programação Neurolinguística"},{"livro":"Medo Líquido","autor":"Zygmunt Bauman","categoria":"Sociologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sociedade e Modernidade"},{"livro":"Micro Hábitos","autor":"BJ Fogg","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Hábitos e Mudança"},{"livro":"Mindset Milionário","autor":"José Roberto Marques","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Mentalidade e Sucesso"},{"livro":"Morra Sem Nada","autor":"Bill Perkins","categoria":"Finanças","compra":"2026-02-16","valor":"34.26","inicio":"2026-10-05","fim":"","subcategoria":"Planejamento Patrimonial e Vida"},{"livro":"Não Desperdice Sua Vida","autor":"Anselm Grün","categoria":"Espiritualidade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Vida e Propósito"},{"livro":"Nero e Seus Herdeiros","autor":"Allan Massie","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Roma Antiga"},{"livro":"Nudge Como Tomar Melhores Decisões","autor":"Richard H. Thaler","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Economia Comportamental"},{"livro":"O Almanaque de Naval Ravikant","autor":"Eric Jorgenson","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Filosofia de Vida e Riqueza"},{"livro":"O Andar do Bêbado","autor":"Leonard Mlodinow","categoria":"Probabilidade","compra":"2026-02-16","valor":"38.68","inicio":"2026-06-09","fim":"2026-10-05","subcategoria":"Acaso e Incerteza"},{"livro":"O Bitcoin e os Pobres","autor":"Autor não especificado","categoria":"Bitcoin","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Bitcoin e Inclusão Financeira"},{"livro":"O Caminho da Servidão","autor":"Friedrich Hayek","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Liberalismo e Política"},{"livro":"O Conhecimento Está Disperso pela Sociedade","autor":"Friedrich Hayek","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Escola Austríaca"},{"livro":"O Crime Castigo","autor":"Dostoiévski","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Romance Clássico"},{"livro":"O Curioso Caso do Dr. Jekyll e Sr. Hyde","autor":"Robert Louis Stevenson","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Romance e Horror"},{"livro":"O Erro de Descartes","autor":"Antônio Damasio","categoria":"Neurociência","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Emoções e Cognição"},{"livro":"O Filho Rico","autor":"Felipe Miranda","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Investimentos e Mercado"},{"livro":"O Fim dos Empregos","autor":"Jeremy Rifkin","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Trabalho e Tecnologia"},{"livro":"O Fim Está Sempre Próximo","autor":"Dan Carlin","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"História e Colapso"},{"livro":"O Homem Mais Rico da Babilônia","autor":"George S. Clason","categoria":"Finanças","compra":"2025-02-20","valor":"22.42","inicio":"2025-02-23","fim":"2025-03-02","subcategoria":"Princípios de Riqueza"},{"livro":"O Homem que Comprou o Tempo","autor":"Thiago Nigro","categoria":"Finanças","compra":"2025-10-03","valor":"35.70","inicio":"2026-01-18","fim":"2026-02-09","subcategoria":"Finanças Pessoais"},{"livro":"O Investidor de Bom Senso","autor":"Johm C. Bogle","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Indexação e Longo Prazo"},{"livro":"O Investidor Inteligente","autor":"Benjamin Graham","categoria":"Investimentos","compra":"2025-04-11","valor":"54.55","inicio":"2025-04-17","fim":"2025-09-25","subcategoria":"Value Investing"},{"livro":"O Jeito Warren Buffetir de Investir","autor":"Robert G. Hagstrom","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Value Investing"},{"livro":"O Mais Importante para o Investidor","autor":"Howard Marks","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Gestão de Risco"},{"livro":"O Melhor do Mundo","autor":"Seth Godin","categoria":"Marketing","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Posicionamento e Marca"},{"livro":"O Mesmo de Sempre","autor":"Morgan Housel","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento Financeiro"},{"livro":"O Milionário Mora ao Lado","autor":"Thomas J. Stanley e William D. Danko","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Patrimônio e Riqueza"},{"livro":"O Mistério da Consciência","autor":"Antônio Damasio","categoria":"Neurociência","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Consciência"},{"livro":"O Mito do Empreendedor","autor":"Michael E. Gerber","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Gestão de Pequenos Negócios"},{"livro":"O Mundo de Sofia","autor":"Jostain Gaarder","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Introdução à Filosofia"},{"livro":"O Padrão Fiduciário","autor":"Saifedean Ammous","categoria":"Bitcoin","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Bitcoin e Sistema Monetário"},{"livro":"O Poder do Hábito","autor":"Charles do Duhigg","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Hábitos e Mudança"},{"livro":"O Poder do Subconsciente","autor":"Joseph Murphy","categoria":"Psicologia","subcategoria":"Mente e Comportamento","compra":"","valor":"29.99","inicio":"2025-10-01","fim":"2025-02-23","observacoes":"Presente Lucas"},{"livro":"O que o governo fez com o nosso dinheiro?","autor":"Murray N. Rothbard","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Moeda e Estado"},{"livro":"O que os Ricos Fazem e Não Contam","autor":"Brian Sher","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças Pessoais"},{"livro":"O Sentido da Vida","autor":"Contardo Calligaris","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sentido e Existência"},{"livro":"Os Axiomas de Zurique","autor":"Max Gunther","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Psicologia do Investidor"},{"livro":"Os Códigos do Milhão","autor":"Pablo Marçal","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças Pessoais"},{"livro":"Os Egípcios","autor":"Isaac Asimov","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Egito Antigo"},{"livro":"Os Próprios Deuses","autor":"Isaac Asimov","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Ficção Científica"},{"livro":"Os Segredos da Mente Milionária","autor":"T. Harv Eker","categoria":"Finanças","compra":"2025-02-20","valor":"36.90","inicio":"2025-03-02","fim":"2025-03-31","subcategoria":"Mentalidade Financeira"},{"livro":"Pai Rico, Pai Pobre","autor":"Robert Kiyosaki","categoria":"Finanças","subcategoria":"Educação Financeira","compra":"","valor":"36.00","inicio":"","fim":"","observacoes":"Presente Lucas e Davi"},{"livro":"Ponto de Inflexão","autor":"Flávio Augusto da Silva","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Negócios e Carreira"},{"livro":"Princípios do Rei Dalio","autor":"Ray Dalio","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Princípios de Investimento"},{"livro":"Princípios para a Ordem Mundial","autor":"Ray Dalio","categoria":"Geopolítica","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Ordem Mundial"},{"livro":"Prisioneiros da Geografia","autor":"Tim Marshall","categoria":"Geopolítica","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Geografia e Poder"},{"livro":"Quem Pensa Enriquece","autor":"Napoleon Hill","categoria":"Desenvolvimento Pessoal","subcategoria":"Mentalidade e Sucesso","compra":"","valor":"27.00","inicio":"","fim":"","observacoes":"Presente Lucas"},{"livro":"Rápido e Devagar duas Formas de Pensar","autor":"Daniel Kahneman","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Tomada de Decisão"},{"livro":"Reflexões que Vão Mudar Sua Maneira de Pensar","autor":"Brianna Wiest","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Reflexões e Autoconhecimento"},{"livro":"Regras para a Vida","autor":"Jordan B. Peterson","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Princípios de Vida"},{"livro":"Reminiscências de um Operador da Bolsa","autor":"Edwin Lefevre","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"História e Psicologia do Mercado"},{"livro":"Respire","autor":"Rickson Gracie","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Autocontrole e Performance"},{"livro":"Ricos Sábios e Felizes","autor":"William Green","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Investidores e Longo Prazo"},{"livro":"Sapiens","autor":"Yuval Noah Harari","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"História da Humanidade"},{"livro":"Seja Amigo do Seu Dinheiro","autor":"Fábio Shius","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Educação Financeira"},{"livro":"Sexologia Feminina","autor":"Helen O’Connell","categoria":"Saúde","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sexologia"},{"livro":"Sobre a Brevidade da Vida","autor":"Sênica","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estoicismo"},{"livro":"Sociedade do Cansaço","autor":"Byung-Chul Han","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sociedade e Contemporaneidade"},{"livro":"Torne-se um Profissional","autor":"Steven Pressfield","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Carreira e Profissionalismo"},{"livro":"Trabalhe 4 Horas por Semana","autor":"Timothy Ferriss","categoria":"Produtividade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Trabalho e Estilo de Vida"},{"livro":"Ultra Aprendizado","autor":"Scott H. Young","categoria":"Desenvolvimento Intelectual","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Aprendizagem"},{"livro":"Valuation","autor":"Michael Wickert","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Avaliação de Empresas"}];
+
+var dadosIniciais=[{"livro":"A Álgebra da Felicidade","autor":"Scott Galloway","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Felicidade e Propósito"},{"livro":"A Arte da Guerra","autor":"Steven Pressfield","categoria":"Estratégia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estratégia e Liderança"},{"livro":"A Arte de Fazer Acontecer","autor":"David Allen","categoria":"Produtividade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Gestão de Tarefas"},{"livro":"A Arte de Gastar Dinheiro","autor":"Morgan Housel","categoria":"Finanças","compra":"2026-11-13","valor":"27.99","inicio":"2026-12-03","fim":"","subcategoria":"Finanças Pessoais","observacoes":"Amazon: Nº do pedido: 701-9034375-5223411"},{"livro":"A Arte de Pensar","autor":"Ernest Dimnet","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Pensamento e Raciocínio"},{"livro":"A Arte de Ter Razão","autor":"Arthur Schopenhauer","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Lógica e Argumentação"},{"livro":"A Ciência pode Explicar Tudo?","autor":"Johm Lennox","categoria":"Ciência","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Filosofia da Ciência"},{"livro":"A Escada da Riqueza","autor":"Nick Maggiulli","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças Pessoais"},{"livro":"A Estranha Ordem das Coisas","autor":"Antônio Damasio","categoria":"Neurociência","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Emoções e Consciência"},{"livro":"A Lógica do Cisne Negro","autor":"Nassim Nicholas Taleb","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Risco e Incerteza"},{"livro":"A Psicologia Financeira","autor":"Morgan Housel","categoria":"Finanças","compra":"2025-03-23","valor":"32.05","inicio":"2025-03-23","fim":"2025-04-17","subcategoria":"Comportamento Financeiro","observacoes":"Amazon: Nº do pedido: 702-3700859-5854665"},{"livro":"A Regra dos Cinco Segundos","autor":"Mel Robbins","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Hábitos e Ação"},{"livro":"A Startup de $100,00","autor":"ChrisGuillebeau","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Negócios e Startups"},{"livro":"A Torre e a Praça","autor":"Niall Ferguson","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Poder e Sociedade"},{"livro":"A Vaca Roxa","autor":"Seth Godin","categoria":"Marketing","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estratégias de Marketing"},{"livro":"A Vida dos Doze Césares","autor":"Suetônio","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Roma Antiga"},{"livro":"A Vida Intelectual: Seu Espírito Suas Condições","autor":"Antonin Sertillanges","categoria":"Desenvolvimento Intelectual","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estudo e Vida Intelectual"},{"livro":"A Vontade de Ter e o Tédio","autor":"Arthur Schopenhauer","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Schopenhauer"},{"livro":"Adolescentes: Quem Ama Educa","autor":"Içamitiba","categoria":"Educação","subcategoria":"Educação de Adolescentes","compra":"2007-11-11","valor":"25.00","inicio":"","fim":"","observacoes":"Presente"},{"livro":"Aforismo para a Sabedoria de Vida","autor":"Arthur Schopenhauer","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sabedoria de Vida"},{"livro":"Análise Técnica Baseada em Evidências","autor":"David Aronson","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Análise Técnica"},{"livro":"Antifrágil","autor":"Nassim Nicholas Taleb","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Risco e Incerteza"},{"livro":"Arriscando a Própria Pele","autor":"Nassim Nicholas Taleb","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Risco e Responsabilidade"},{"livro":"As Armas da Persuasão","autor":"Robert B. Cialdini","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Influência e Persuasão"},{"livro":"As Idéias Têm Consequências","autor":"Richard M. Weaver","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Filosofia Política"},{"livro":"As Leis Fundamentais da Estupidez Humana","autor":"Carlo M. Cipolla","categoria":"Sociologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento Social"},{"livro":"As Seis Lições","autor":"Ludwig von Mises","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Escola Austríaca"},{"livro":"Asas da Loucura","autor":"Paul Hoffman","categoria":"Biografia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Biografias"},{"livro":"Brevidade Inteligente - O Poder de dizer muito com poucas palavras","autor":"Jim VandeHei, Mike Allen, Roy Schwartz e Bruno Fiuza","categoria":"Comunicação","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comunicação Escrita"},{"livro":"Building a Second Brain","autor":"Thiago Forte","categoria":"Produtividade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Organização do Conhecimento"},{"livro":"Café com Satoshi","autor":"Paradigma","categoria":"Bitcoin","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Bitcoin e Criptoeconomia"},{"livro":"Casais Inteligentes Enriquecem Juntos","autor":"Gustavo Cerbasi","categoria":"Finanças","compra":"2026-11-13","valor":"36.95","inicio":"","fim":"","subcategoria":"Finanças para Casais","observacoes":"Amazon: Nº do pedido 701-9034375-5223411"},{"livro":"Clássicos da Literatura Universal","autor":"Dostoiévski","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Clássicos"},{"livro":"Coisa de Rico","autor":"Michel Alcoforado","categoria":"Sociologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento e Classe Social"},{"livro":"Como Convencer Alguém em 90 Segundos","autor":"Nicholas Boothman","categoria":"Comunicação","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comunicação Interpessoal"},{"livro":"Como Fazer Amigos e Influenciar Pessoas","autor":"Dale Carnegie","categoria":"Comunicação","compra":"2026-12-03","valor":"48.18","inicio":"","fim":"","subcategoria":"Relacionamentos e Influência","observacoes":"Amazon:\nNº do pedido 701-8190255-2808221"},{"livro":"Deixe de Ser Pobre","autor":"Eduardo Feldberg","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Mentalidade Financeira"},{"livro":"Desafio aos Deuses","autor":"Peter Bernstein","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"História do Risco"},{"livro":"Desestatização do Dinheiro","autor":"Friedrich Hayek","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Moeda e Política Monetária"},{"livro":"Economia da Abundância","autor":"Jeremy Rifkin","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Economia e Sociedade"},{"livro":"Em Busca de Sentido","autor":"Viktor E. Frankl","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sentido e Existência"},{"livro":"Em Nome do Povo","autor":"Bruno Perini","categoria":"Política","compra":"2025-04-11","valor":"43.10","inicio":"2025-09-25","fim":"2025-10-01","subcategoria":"Política e Poder","observacoes":"Amazon: Nº do pedido: 702-7253201-3041060"},{"livro":"Epistemologia da Complexidade","autor":"Maria Cândida Moraes","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Epistemologia e Complexidade"},{"livro":"Essencialismo","autor":"Greg McKeown","categoria":"Produtividade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Foco e Prioridades"},{"livro":"Eu Vou te Ensinar a Ser Rico","autor":"Ramit Sethi","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças Pessoais"},{"livro":"Faça Fortuna com Ações - Antes que Seja Tarde","autor":"Décio Bazin","categoria":"Investimentos","compra":"2025-10-03","valor":"60.75","inicio":"2025-02-09","fim":"2026-06-08","subcategoria":"Ações e Dividendos","observacoes":"Amazon: Nº do pedido: 702-3162120-7757836"},{"livro":"Falando com Estranhos","autor":"Malcolm Gladwell","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento Social"},{"livro":"Força de Vontade Não Funciona","autor":"Benjamin Hardy","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento e Hábitos"},{"livro":"Geração de Valor","autor":"Flávio Augusto","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Empreendedorismo"},{"livro":"Hábitos Atômicos","autor":"James Clear","categoria":"Desenvolvimento Pessoal","compra":"2025-10-03","valor":"112.93","inicio":"2025-11-04","fim":"2025-12-07","subcategoria":"Hábitos e Mudança","observacoes":"Amazon: Nº do pedido: 702-3162120-7757836"},{"livro":"Hamlet","autor":"William Shakespeare","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Teatro e Tragédia"},{"livro":"Império Romano","autor":"Isaac Asimov","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Roma Antiga"},{"livro":"Investimentos","autor":"Mauro Halfeld","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Fundamentos de Investimentos"},{"livro":"Investimentos Inteligentes","autor":"Mauro Halfeld","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estratégia de Investimentos"},{"livro":"Investindo em Small Caps","autor":"Anderson Lueders","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Ações e Small Caps"},{"livro":"Ismael","autor":"Daniel Quinn","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Ecologia e Civilização"},{"livro":"Isto é Água","autor":"David Foster Wallace","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Reflexões sobre a Vida"},{"livro":"Júlio César","autor":"William Shakespeare","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Teatro e Tragédia"},{"livro":"Lei dos Retornos Acelerados","autor":"Autor não especificado","categoria":"Tecnologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Futuro e Inovação"},{"livro":"Mais Esperto que o Diabo","autor":"Napoleon Hill","categoria":"Desenvolvimento Pessoal","compra":"2025-10-03","valor":"31.10","inicio":"2025-12-07","fim":"2026-01-17","subcategoria":"Mentalidade e Superação","observacoes":"Amazon: Nº do pedido: 702-2958984-2784266"},{"livro":"Manual Prático de PNL","autor":"Joseph O’Connor","categoria":"Psicologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Programação Neurolinguística"},{"livro":"Medo Líquido","autor":"Zygmunt Bauman","categoria":"Sociologia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sociedade e Modernidade"},{"livro":"Micro Hábitos","autor":"BJ Fogg","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Hábitos e Mudança"},{"livro":"Mindset Milionário","autor":"José Roberto Marques","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Mentalidade e Sucesso"},{"livro":"Morra Sem Nada","autor":"Bill Perkins","categoria":"Finanças","compra":"2026-02-16","valor":"34.26","inicio":"2026-10-05","fim":"2026-12-03","subcategoria":"Planejamento Patrimonial e Vida","observacoes":"Amazon: Nº do pedido: 702-2252058-4893014"},{"livro":"Não Desperdice Sua Vida","autor":"Anselm Grün","categoria":"Espiritualidade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Vida e Propósito"},{"livro":"Nero e Seus Herdeiros","autor":"Allan Massie","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Roma Antiga"},{"livro":"Nudge Como Tomar Melhores Decisões","autor":"Richard H. Thaler","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Economia Comportamental"},{"livro":"O Almanaque de Naval Ravikant","autor":"Eric Jorgenson","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Filosofia de Vida e Riqueza"},{"livro":"O Andar do Bêbado","autor":"Leonard Mlodinow","categoria":"Probabilidade","compra":"2026-02-16","valor":"38.68","inicio":"2026-06-09","fim":"2026-10-05","subcategoria":"Acaso e Incerteza","observacoes":"Amazon: Nº do pedido: 702-2252058-4893014"},{"livro":"O Bitcoin e os Pobres","autor":"Autor não especificado","categoria":"Bitcoin","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Bitcoin e Inclusão Financeira"},{"livro":"O Caminho da Servidão","autor":"Friedrich Hayek","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Liberalismo e Política"},{"livro":"O Conhecimento Está Disperso pela Sociedade","autor":"Friedrich Hayek","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Escola Austríaca"},{"livro":"O Crime Castigo","autor":"Dostoiévski","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Romance Clássico"},{"livro":"O Curioso Caso do Dr. Jekyll e Sr. Hyde","autor":"Robert Louis Stevenson","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Romance e Horror"},{"livro":"O Erro de Descartes","autor":"Antônio Damasio","categoria":"Neurociência","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Emoções e Cognição"},{"livro":"O Filho Rico","autor":"Felipe Miranda","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Investimentos e Mercado"},{"livro":"O Fim dos Empregos","autor":"Jeremy Rifkin","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Trabalho e Tecnologia"},{"livro":"O Fim Está Sempre Próximo","autor":"Dan Carlin","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"História e Colapso"},{"livro":"O Homem Mais Rico da Babilônia","autor":"George S. Clason","categoria":"Finanças","compra":"2025-02-20","valor":"22.42","inicio":"2025-02-23","fim":"2025-03-02","subcategoria":"Princípios de Riqueza","observacoes":"Amazon: Nº do pedido: 702-3700859-5854665"},{"livro":"O Homem que Comprou o Tempo","autor":"Thiago Nigro","categoria":"Finanças","compra":"2025-10-03","valor":"35.70","inicio":"2026-01-18","fim":"2026-02-09","subcategoria":"Finanças Pessoais","observacoes":"Amazon:  Nº do pedido:702-9126017-8050641"},{"livro":"O Investidor de Bom Senso","autor":"Johm C. Bogle","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Indexação e Longo Prazo"},{"livro":"O Investidor Inteligente","autor":"Benjamin Graham","categoria":"Investimentos","compra":"2025-04-11","valor":"54.55","inicio":"2025-04-17","fim":"2025-09-25","subcategoria":"Value Investing","observacoes":"Amazon: Nº do pedido: 702-7253201-3041060"},{"livro":"O Jeito Warren Buffetir de Investir","autor":"Robert G. Hagstrom","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Value Investing"},{"livro":"O Mais Importante para o Investidor","autor":"Howard Marks","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Gestão de Risco"},{"livro":"O Melhor do Mundo","autor":"Seth Godin","categoria":"Marketing","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Posicionamento e Marca"},{"livro":"O Mesmo de Sempre","autor":"Morgan Housel","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Comportamento Financeiro"},{"livro":"O Milionário Mora ao Lado","autor":"Thomas J. Stanley e William D. Danko","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Patrimônio e Riqueza"},{"livro":"O Mistério da Consciência","autor":"Antônio Damasio","categoria":"Neurociência","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Consciência"},{"livro":"O Mito do Empreendedor","autor":"Michael E. Gerber","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Gestão de Pequenos Negócios"},{"livro":"O Mundo de Sofia","autor":"Jostain Gaarder","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Introdução à Filosofia"},{"livro":"O Padrão Fiduciário","autor":"Saifedean Ammous","categoria":"Bitcoin","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Bitcoin e Sistema Monetário"},{"livro":"O Poder do Hábito","autor":"Charles do Duhigg","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Hábitos e Mudança"},{"livro":"O Poder do Subconsciente","autor":"Joseph Murphy","categoria":"Psicologia","subcategoria":"Mente e Comportamento","compra":"","valor":"29.99","inicio":"2025-01-01","fim":"2025-02-23","observacoes":"Presente Lucas"},{"livro":"O que o governo fez com o nosso dinheiro?","autor":"Murray N. Rothbard","categoria":"Economia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Moeda e Estado"},{"livro":"O que os Ricos Fazem e Não Contam","autor":"Brian Sher","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças Pessoais"},{"livro":"O Sentido da Vida","autor":"Contardo Calligaris","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sentido e Existência"},{"livro":"Os Axiomas de Zurique","autor":"Max Gunther","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Psicologia do Investidor"},{"livro":"Os Códigos do Milhão","autor":"Pablo Marçal","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Finanças Pessoais"},{"livro":"Os Egípcios","autor":"Isaac Asimov","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Egito Antigo"},{"livro":"Os Próprios Deuses","autor":"Isaac Asimov","categoria":"Literatura","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Ficção Científica"},{"livro":"Os Segredos da Mente Milionária","autor":"T. Harv Eker","categoria":"Finanças","compra":"2025-02-20","valor":"36.90","inicio":"2025-03-02","fim":"2025-03-31","subcategoria":"Mentalidade Financeira","observacoes":"Amazon:Nº do pedido: 702-3700859-5854665"},{"livro":"Pai Rico, Pai Pobre","autor":"Robert Kiyosaki","categoria":"Finanças","subcategoria":"Educação Financeira","compra":"","valor":"36.00","inicio":"","fim":"","observacoes":"Presente Lucas e Davi"},{"livro":"Ponto de Inflexão","autor":"Flávio Augusto da Silva","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Negócios e Carreira"},{"livro":"Princípios do Rei Dalio","autor":"Ray Dalio","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Princípios de Investimento"},{"livro":"Princípios para a Ordem Mundial","autor":"Ray Dalio","categoria":"Geopolítica","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Ordem Mundial"},{"livro":"Prisioneiros da Geografia","autor":"Tim Marshall","categoria":"Geopolítica","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Geografia e Poder"},{"livro":"Quem Pensa Enriquece","autor":"Napoleon Hill","categoria":"Desenvolvimento Pessoal","subcategoria":"Mentalidade e Sucesso","compra":"","valor":"27.00","inicio":"","fim":"","observacoes":"Presente Lucas"},{"livro":"Rápido e Devagar duas Formas de Pensar","autor":"Daniel Kahneman","categoria":"Psicologia","compra":"2026-11-13","valor":"47.17","inicio":"","fim":"","subcategoria":"Tomada de Decisão","observacoes":"Amazon: Nº Pedido 701-9034375-5223411"},{"livro":"Reflexões que Vão Mudar Sua Maneira de Pensar","autor":"Brianna Wiest","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Reflexões e Autoconhecimento"},{"livro":"Regras para a Vida","autor":"Jordan B. Peterson","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Princípios de Vida"},{"livro":"Reminiscências de um Operador da Bolsa","autor":"Edwin Lefevre","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"História e Psicologia do Mercado"},{"livro":"Respire","autor":"Rickson Gracie","categoria":"Desenvolvimento Pessoal","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Autocontrole e Performance"},{"livro":"Ricos Sábios e Felizes","autor":"William Green","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Investidores e Longo Prazo"},{"livro":"Sapiens","autor":"Yuval Noah Harari","categoria":"História","compra":"","valor":"","inicio":"","fim":"","subcategoria":"História da Humanidade"},{"livro":"Seja Amigo do Seu Dinheiro","autor":"Fábio Shius","categoria":"Finanças","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Educação Financeira"},{"livro":"Sexologia Feminina","autor":"Helen O’Connell","categoria":"Saúde","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sexologia"},{"livro":"Sobre a Brevidade da Vida","autor":"Sênica","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Estoicismo"},{"livro":"Sociedade do Cansaço","autor":"Byung-Chul Han","categoria":"Filosofia","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Sociedade e Contemporaneidade"},{"livro":"Torne-se um Profissional","autor":"Steven Pressfield","categoria":"Empreendedorismo","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Carreira e Profissionalismo"},{"livro":"Trabalhe 4 Horas por Semana","autor":"Timothy Ferriss","categoria":"Produtividade","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Trabalho e Estilo de Vida"},{"livro":"Ultra Aprendizado","autor":"Scott H. Young","categoria":"Desenvolvimento Intelectual","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Aprendizagem"},{"livro":"Valuation","autor":"Michael Wickert","categoria":"Investimentos","compra":"","valor":"","inicio":"","fim":"","subcategoria":"Avaliação de Empresas"},{"livro":"Um Ano em 12 Semanas","autor":"Brian Moray","categoria":"Negócios, Economia","subcategoria":"Produtividade, Auto Ajuda, Metas","compra":"","valor":"","inicio":"","fim":"","observacoes":""},{"livro":"Biblioteca Estóica","autor":"Diversos","categoria":"Estoicismo","subcategoria":"Filosofia","compra":"2026-12-03","valor":"32.63","inicio":"","fim":"","observacoes":"Amazon - Nº do pedido: 701-8190255-2808221\nBiblioteca Estoica: Grandes Mestres Volume I - Box com 4 Livros"}];
 var ordemAsc=true;
 var duplicatePending=false;
 
@@ -253,6 +309,7 @@ function $(id){return document.getElementById(id);}
 function carregar(){
   try{
     var salvo=localStorage.getItem(STORAGE_KEY);
+    if(!dadosLocaisCarregados){localStorageExistia=salvo!==null;dadosLocaisCarregados=true;}
     if(salvo){
       livros=JSON.parse(salvo);
       if(!Array.isArray(livros))livros=[];
@@ -277,6 +334,14 @@ function norm(s){
 }
 
 function status(x){return x.fim?"Concluído":(x.inicio?"Em leitura":"Não iniciado");}
+function correspondeColecao(x,filtro){
+  if(!filtro)return true;
+  if(filtro==="concluidas")return !!x.fim;
+  if(filtro==="indicadas")return !x.compra;
+  if(filtro==="naoLidas")return !!x.compra&&!x.inicio&&!x.fim;
+  if(filtro==="adquiridas")return !!x.compra;
+  return true;
+}
 function esc(s){
   return String(s==null?"":s).replace(/[&<>'"]/g,function(c){
     return {"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;","\"":"&quot;"}[c];
@@ -291,7 +356,7 @@ function money(v){
   if(v===""||v==null||isNaN(Number(v)))return "—";
   return Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 }
-function saveAndRender(){persistir();render();}
+function saveAndRender(){persistir();render();agendarSincronizacao();}
 
 function clearForm(){
   $("bookForm").reset();
@@ -393,12 +458,12 @@ function preencherFiltros(){
 
 function render(){
   var q=norm($("busca").value);
-  var f=$("filtro").value,cat=$("filtroCat").value,sub=$("filtroSub").value;
+  var f=$("filtro").value,fc=$("filtroColecao").value,cat=$("filtroCat").value,sub=$("filtroSub").value;
 
   var arr=livros.map(function(x,i){var y={};for(var k in x)y[k]=x[k];y.i=i;return y;})
     .filter(function(x){
-      return (!q||norm(x.livro).indexOf(q)>=0||norm(x.autor).indexOf(q)>=0)
-        &&(!f||status(x)===f)&&(!cat||x.categoria===cat)&&(!sub||x.subcategoria===sub);
+      return (!q||norm(x.livro).indexOf(q)>=0||norm(x.autor).indexOf(q)>=0||norm(x.categoria).indexOf(q)>=0)
+        &&(!f||status(x)===f)&&correspondeColecao(x,fc)&&(!cat||x.categoria===cat)&&(!sub||x.subcategoria===sub);
     });
 
   /* Ordenação real pelo título, independente de acentos e maiúsculas/minúsculas */
@@ -426,6 +491,7 @@ function render(){
   updateCards();
   preencherFiltros();
   updateDashboard();
+  atualizarAtalhosFiltro();
 }
 
 
@@ -488,8 +554,47 @@ function updateDashboard(){
 /* Ordenação */
 $("sortTitle").addEventListener("click",function(){ordemAsc=!ordemAsc;render();});
 
+/* Atalhos para os principais recortes da biblioteca. */
+function atualizarAtalhosFiltro(){
+  var selecionado=$("filtroColecao").value;
+  document.querySelectorAll("[data-show-books]").forEach(function(botao){
+    var ativo=botao.getAttribute("data-show-books")===selecionado;
+    botao.classList.toggle("is-selected",ativo);
+    botao.setAttribute("aria-pressed",ativo?"true":"false");
+  });
+}
+document.querySelectorAll("[data-show-books]").forEach(function(botao){
+  botao.addEventListener("click",function(){
+    var opcao=botao.getAttribute("data-show-books");
+    $("busca").value="";
+    $("filtro").value="";
+    $("filtroCat").value="";
+    $("filtroSub").value="";
+    $("filtroColecao").value=opcao;
+    ordemAsc=true;
+    render();
+    $("bookList").scrollIntoView({behavior:"smooth",block:"start"});
+  });
+});
+
+/* Mostrar ou ocultar o dashboard completo, com preferência salva neste aparelho. */
+function definirDashboardVisivel(visivel){
+  $("dashboardArea").hidden=!visivel;
+  $("dashboardToggle").textContent=visivel?"Ocultar dashboard":"Mostrar dashboard";
+  $("dashboardToggle").setAttribute("aria-expanded",visivel?"true":"false");
+  $("dashboardToggle").setAttribute("aria-pressed",visivel?"true":"false");
+  $("dashboardToggle").classList.toggle("is-visible",visivel);
+  try{localStorage.setItem(DASHBOARD_KEY,visivel?"1":"0");}catch(e){}
+}
+var dashboardVisivel=true;
+try{dashboardVisivel=localStorage.getItem(DASHBOARD_KEY)!=="0";}catch(e){}
+definirDashboardVisivel(dashboardVisivel);
+$("dashboardToggle").addEventListener("click",function(){
+  definirDashboardVisivel($("dashboardArea").hidden);
+});
+
 /* Pesquisa e filtros */
-["busca","filtro","filtroCat","filtroSub"].forEach(function(id){
+["busca","filtro","filtroColecao","filtroCat","filtroSub"].forEach(function(id){
   $(id).addEventListener("input",render);
   $(id).addEventListener("change",render);
 });
@@ -531,9 +636,206 @@ $("fileInput").addEventListener("change",function(){
   reader.readAsText(file,"UTF-8");
 });
 
+
+/* ===== SINCRONIZAÇÃO SUPABASE ===== */
+function statusNuvem(mensagem,erro){
+  var el=$("syncStatus");
+  if(el){el.textContent=mensagem;el.style.color=erro?"#991b1b":"#24543a";}
+}
+function statusLogin(mensagem,erro){
+  var el=$("authStatus");
+  if(el){el.textContent=mensagem;el.classList.toggle("error",!!erro);}
+}
+function setBusyLogin(busy){
+  $("loginButton").disabled=busy;
+  $("loginButton").textContent=busy?"Conectando…":"Entrar na biblioteca";
+}
+function mostrarAplicativo(){
+  $("loginScreen").hidden=true;
+  $("appWrap").hidden=false;
+}
+function mostrarLogin(){
+  $("loginScreen").hidden=false;
+  $("appWrap").hidden=true;
+}
+function dadosIguais(a,b){
+  try{return JSON.stringify(a)===JSON.stringify(b);}catch(e){return false;}
+}
+async function carregarDaNuvem(user,opcoes){
+  opcoes=opcoes||{};
+  statusNuvem("Consultando sua biblioteca na nuvem…");
+  var resultado=await supabaseClient
+    .from("biblioteca_livros")
+    .select("id,user_id,dados,updated_at")
+    .eq("user_id",user.id)
+    .maybeSingle();
+  if(resultado.error)throw resultado.error;
+
+  if(!resultado.data){
+    // Primeira carga protegida: nunca enviar dados sem confirmação explícita.
+    // Para esta implantação, só aceitamos a base validada de 125 obras.
+    if(livros.length!==125){
+      statusNuvem("Envio bloqueado: este aparelho contém "+livros.length+
+        " obras. A base validada possui 125. Faça um backup e confira os dados antes de prosseguir.",true);
+      return;
+    }
+    var autorizarEnvio=confirm(
+      "PRIMEIRA SINCRONIZAÇÃO — CONFIRMAÇÃO NECESSÁRIA\n\n"+
+      "Não existe ainda uma biblioteca cadastrada na nuvem para esta conta.\n"+
+      "Este aparelho está preparado para enviar "+livros.length+" obras.\n\n"+
+      "Somente escolha OK se a lista exibida no aplicativo corresponde à sua biblioteca restaurada e conferida de 125 obras.\n\n"+
+      "OK = enviar as 125 obras para a nuvem.\n"+
+      "Cancelar = não enviar nada; o aplicativo abrirá em modo local."
+    );
+    if(!autorizarEnvio){
+      statusNuvem("Modo local: nenhuma obra foi enviada à nuvem.");
+      return;
+    }
+    var enviar={user_id:user.id,dados:livros,updated_at:new Date().toISOString()};
+    var gravacao=await supabaseClient.from("biblioteca_livros").insert(enviar);
+    if(gravacao.error)throw gravacao.error;
+    statusNuvem("Primeira carga concluída · "+livros.length+" obras enviadas à nuvem.");
+  }else{
+    var remotos=resultado.data.dados;
+    if(!Array.isArray(remotos))throw new Error("Os dados recebidos da nuvem não estão no formato esperado.");
+
+    if(!opcoes.forceCloud && localStorageExistia && livros.length && !dadosIguais(livros,remotos)){
+      var usarNuvem=confirm(
+        "Foi encontrada uma diferença entre os dados locais e a biblioteca já existente na nuvem.\n\n"+
+        "OK = carregar a versão da nuvem neste aparelho.\n"+
+        "Cancelar = manter os dados locais neste aparelho, sem sobrescrever a nuvem.\n\n"+
+        "Nenhum dado da nuvem será substituído por esta escolha."
+      );
+      if(!usarNuvem){
+        cloudReady=false;
+        statusNuvem("Modo local: os dados deste aparelho foram mantidos; a nuvem não foi alterada.");
+        return;
+      }
+    }
+    livros=remotos;
+    persistir();
+    render();
+    statusNuvem("Sincronizado · "+livros.length+" livros.");
+  }
+  cloudReady=true;
+  iniciarTempoReal(user);
+}
+
+function agendarSincronizacao(){
+  if(!cloudReady || !usuarioAtual)return;
+  clearTimeout(syncTimer);
+  statusNuvem("Alterações aguardando sincronização…");
+  syncTimer=setTimeout(function(){syncTimer=null;sincronizarAgora();},900);
+}
+async function sincronizarAgora(){
+  if(!cloudReady || !usuarioAtual)return;
+  if(syncBusy){syncAgain=true;return;}
+  syncBusy=true;
+  syncAgain=false;
+  var snapshot=JSON.parse(JSON.stringify(livros));
+  statusNuvem("Sincronizando alterações…");
+  try{
+    var resposta=await supabaseClient.from("biblioteca_livros").upsert(
+      {user_id:usuarioAtual.id,dados:snapshot,updated_at:new Date().toISOString()},
+      {onConflict:"user_id"}
+    );
+    if(resposta.error)throw resposta.error;
+    statusNuvem("Sincronizado · "+snapshot.length+" livros · "+new Date().toLocaleTimeString("pt-BR"));
+  }catch(e){
+    statusNuvem("Falha na sincronização: "+(e.message||"verifique sua conexão"),true);
+  }finally{
+    syncBusy=false;
+    if(syncAgain || !dadosIguais(snapshot,livros))agendarSincronizacao();
+  }
+}
+function iniciarTempoReal(user){
+  if(realtimeChannel){supabaseClient.removeChannel(realtimeChannel);realtimeChannel=null;}
+  realtimeChannel=supabaseClient.channel("biblioteca-livros-"+user.id)
+    .on("postgres_changes",
+      {event:"UPDATE",schema:"public",table:"biblioteca_livros",filter:"user_id=eq."+user.id},
+      function(payload){
+        var remotos=payload.new && payload.new.dados;
+        if(!Array.isArray(remotos) || dadosIguais(remotos,livros))return;
+        if(syncTimer || syncBusy){
+          statusNuvem("Há alterações neste aparelho e na nuvem. Aguarde a sincronização terminar.",true);
+          return;
+        }
+        livros=remotos;
+        persistir();
+        render();
+        statusNuvem("Atualizado por outro dispositivo · "+livros.length+" livros.");
+      })
+    .subscribe(function(status){
+      if(status==="SUBSCRIBED")statusNuvem("Conectado · sincronização automática ativa.");
+    });
+}
+async function entrarNaBiblioteca(session){
+  usuarioAtual=session.user;
+  cloudReady=false;
+  try{
+    await carregarDaNuvem(usuarioAtual);
+    mostrarAplicativo();
+    render();
+  }catch(e){
+    usuarioAtual=null;
+    statusLogin("Não foi possível carregar a biblioteca: "+(e.message||"erro de conexão")+
+      "\nConfira a tabela, as políticas de segurança e a conexão do projeto.",true);
+    mostrarLogin();
+  }
+}
+async function inicializarNuvem(){
+  if(!window.supabase || !window.supabase.createClient){
+    statusLogin("Não foi possível carregar a biblioteca de conexão. Verifique a internet e recarregue a página.",true);
+    return;
+  }
+  supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+  var sessao=await supabaseClient.auth.getSession();
+  if(sessao.error){
+    statusLogin("Erro ao verificar a sessão: "+sessao.error.message,true);
+    return;
+  }
+  carregar();
+  if(sessao.data.session){
+    await entrarNaBiblioteca(sessao.data.session);
+  }else{
+    statusLogin("Informe seu e-mail e a senha exclusiva do Minha Biblioteca.");
+  }
+  supabaseClient.auth.onAuthStateChange(function(event,session){
+    if(event==="SIGNED_OUT"){
+      cloudReady=false;usuarioAtual=null;mostrarLogin();
+      statusLogin("Você saiu da biblioteca.");
+    }else if(event==="SIGNED_IN" && session && !usuarioAtual){
+      setTimeout(function(){entrarNaBiblioteca(session);},0);
+    }
+  });
+}
+$("loginForm").addEventListener("submit",async function(e){
+  e.preventDefault();
+  if(!supabaseClient){statusLogin("A conexão ainda está sendo preparada. Aguarde alguns segundos.");return;}
+  setBusyLogin(true);
+  statusLogin("Validando seu acesso…");
+  try{
+    var resposta=await supabaseClient.auth.signInWithPassword({
+      email:$("loginEmail").value.trim(),
+      password:$("loginPassword").value
+    });
+    if(resposta.error)throw resposta.error;
+    $("loginPassword").value="";
+    await entrarNaBiblioteca(resposta.data.session);
+  }catch(err){
+    statusLogin("Não foi possível entrar: "+(err.message||"verifique e-mail e senha"),true);
+  }finally{setBusyLogin(false);}
+});
+$("logoutBtn").addEventListener("click",async function(){
+  if(!confirm("Deseja sair da sua conta Minha Biblioteca?"))return;
+  cloudReady=false;
+  if(realtimeChannel){await supabaseClient.removeChannel(realtimeChannel);realtimeChannel=null;}
+  await supabaseClient.auth.signOut();
+});
+
 /* Inicialização */
-carregar();
-render();
+mostrarLogin();
+inicializarNuvem();
 })();
 </script>
 </body>
